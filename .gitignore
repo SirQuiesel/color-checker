@@ -1,0 +1,7 @@
+# Binaries
+color-checker
+*.exe
+
+# Test- und Build-Artefakte
+*.test
+*.out
