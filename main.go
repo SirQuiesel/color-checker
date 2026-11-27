@@ -9,17 +9,26 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"strings"
 )
 
 func main() {
 	imagePath := flag.String("i", "", "Pfad zum Bild (erforderlich)")
 	variance := flag.Int("v", 0, "Varianz (Default: 0)")
+	writeXMP := flag.Bool("xmp", false, "Ergebnis als Tag in die XMP-Sidecar-Datei (<bild>.xmp) schreiben")
+	embedXMPFlag := flag.Bool("embed", false, "XMP zusätzlich in die Bilddatei selbst einbetten (JPEG: APP1, PNG: iTXt)")
+	tagColor := flag.String("tag-color", "ICAn/ICAn1/Formal/Farbe/Farbig", "Tag-Pfad für Farbbilder")
+	tagBW := flag.String("tag-bw", "ICAn/ICAn1/Formal/Farbe/SchwarzWeiss", "Tag-Pfad für Schwarz-Weiß-Bilder")
 
 	flag.Parse()
 
 	if *imagePath == "" {
 		fmt.Println("Fehler: Bitte geben Sie einen Bildpfad mit -i an")
 		flag.Usage()
+		os.Exit(1)
+	}
+	if *variance < 0 || *variance > 255 {
+		fmt.Println("Fehler: Die Varianz muss zwischen 0 und 255 liegen")
 		os.Exit(1)
 	}
 
@@ -36,31 +45,74 @@ func main() {
 		os.Exit(1)
 	}
 
-	bounds := img.Bounds()
-	isGrayscale := true
+	isBW := isGrayscale(img, *variance)
+	if isBW {
+		fmt.Println("Schwarz-Weiß-Bild")
+	} else {
+		fmt.Println("Farbbild")
+	}
 
-	for y := bounds.Min.Y; y < bounds.Max.Y && isGrayscale; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X && isGrayscale; x++ {
-			col := img.At(x, y)
-			r, g, b, _ := col.RGBA()
+	if *writeXMP || *embedXMPFlag {
+		tag := *tagColor
+		other := *tagBW
+		if isBW {
+			tag = *tagBW
+			other = *tagColor
+		}
+		xmpPath := *imagePath + ".xmp"
+		upd, err := updateXMP(xmpPath, tag, other)
+		if err != nil {
+			fmt.Printf("Fehler beim Aktualisieren der XMP-Daten: %v\n", err)
+			os.Exit(1)
+		}
+		if *writeXMP {
+			if upd.changed {
+				if err := upd.writeSidecar(xmpPath); err != nil {
+					fmt.Printf("Fehler beim Schreiben der XMP-Datei: %v\n", err)
+					os.Exit(1)
+				}
+				fmt.Printf("XMP-Sidecar aktualisiert: %s (%s)\n", xmpPath, strings.Join(upd.statuses, ", "))
+			} else {
+				fmt.Printf("XMP-Sidecar unverändert: %s\n", xmpPath)
+			}
+		}
+		if *embedXMPFlag {
+			xmpBytes, err := upd.doc.WriteToString()
+			if err != nil {
+				fmt.Printf("Fehler beim Serialisieren der XMP-Daten: %v\n", err)
+				os.Exit(1)
+			}
+			status, err := embedXMP(*imagePath, []byte(xmpBytes))
+			if err != nil {
+				fmt.Printf("Fehler beim Einbetten der XMP-Daten: %v\n", err)
+				os.Exit(1)
+			}
+			if status == "unverändert" {
+				fmt.Printf("XMP in Bilddatei unverändert: %s\n", *imagePath)
+			} else {
+				fmt.Printf("XMP in Bilddatei geschrieben: %s (%s)\n", *imagePath, status)
+			}
+		}
+	}
+}
+
+func isGrayscale(img image.Image, variance int) bool {
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
 
 			// RGBA gibt Werte im Bereich 0-65535 zurück, also >> 8 für 0-255
 			r8 := uint8(r >> 8)
 			g8 := uint8(g >> 8)
 			b8 := uint8(b >> 8)
 
-			maxDiff := maxDiff(r8, g8, b8)
-			if maxDiff > uint8(*variance) {
-				isGrayscale = false
+			if maxDiff(r8, g8, b8) > uint8(variance) {
+				return false
 			}
 		}
 	}
-
-	if isGrayscale {
-		fmt.Println("Schwarz-Weiß-Bild")
-	} else {
-		fmt.Println("Farbbild")
-	}
+	return true
 }
 
 func maxDiff(r, g, b uint8) uint8 {
