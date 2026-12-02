@@ -14,8 +14,26 @@ import (
 func main() {
 	imagePath := flag.String("i", "", "Pfad zum Bild (erforderlich)")
 	variance := flag.Int("v", 0, "Varianz (Default: 0)")
+	uiMode := flag.Bool("ui", false, "Web-UI starten")
+	listenAddr := flag.String("listen", "127.0.0.1:8080", "Adresse für die Web-UI")
 
 	flag.Parse()
+
+	if *uiMode {
+		if *imagePath != "" {
+			fmt.Fprintln(os.Stderr, "Fehler: -ui und -i können nicht zusammen verwendet werden")
+			os.Exit(1)
+		}
+		if *variance < 0 || *variance > 255 {
+			fmt.Fprintln(os.Stderr, "Fehler: Die Varianz muss zwischen 0 und 255 liegen")
+			os.Exit(1)
+		}
+		if err := serveUI(*listenAddr, *variance); err != nil {
+			fmt.Fprintf(os.Stderr, "Fehler beim Starten der Web-UI: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *imagePath == "" {
 		fmt.Println("Fehler: Bitte geben Sie einen Bildpfad mit -i an")
@@ -36,31 +54,24 @@ func main() {
 		os.Exit(1)
 	}
 
-	bounds := img.Bounds()
-	isGrayscale := true
-
-	for y := bounds.Min.Y; y < bounds.Max.Y && isGrayscale; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X && isGrayscale; x++ {
-			col := img.At(x, y)
-			r, g, b, _ := col.RGBA()
-
-			// RGBA gibt Werte im Bereich 0-65535 zurück, also >> 8 für 0-255
-			r8 := uint8(r >> 8)
-			g8 := uint8(g >> 8)
-			b8 := uint8(b >> 8)
-
-			maxDiff := maxDiff(r8, g8, b8)
-			if maxDiff > uint8(*variance) {
-				isGrayscale = false
-			}
-		}
-	}
-
-	if isGrayscale {
+	if isGrayscale(img, *variance) {
 		fmt.Println("Schwarz-Weiß-Bild")
 	} else {
 		fmt.Println("Farbbild")
 	}
+}
+
+func isGrayscale(img image.Image, variance int) bool {
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			if maxDiff(uint8(r>>8), uint8(g>>8), uint8(b>>8)) > uint8(variance) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func maxDiff(r, g, b uint8) uint8 {
