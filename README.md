@@ -45,9 +45,11 @@ go build -o color-checker .
 
 Die Web-UI läuft lokal im Browser und funktioniert unter Linux, Windows und
 macOS. Nach `./color-checker -ui` die angezeigte Adresse öffnen. Bilder werden
-nicht hochgeladen oder dauerhaft gespeichert; unterstützt werden PNG, JPEG und
-GIF bis 50 MB und 80 Megapixel. Mit `-ui -v 5` lässt sich ein voreingestellter
-Toleranzwert angeben.
+nicht an externe Server übertragen oder dauerhaft gespeichert; unterstützt
+werden PNG, JPEG und GIF bis 50 MB und 80 Megapixel. Mit `-ui -v 5` lässt sich
+ein voreingestellter Toleranzwert angeben. Die Web-UI bindet standardmäßig
+ausschließlich an `localhost`; andere `-listen`-Adressen sollten nur in
+vertrauenswürdigen Netzwerken genutzt werden.
 
 ### Beispiele
 
