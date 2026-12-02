@@ -25,6 +25,9 @@ go build -o color-checker .
 ## Verwendung
 
 ```bash
+# Web-UI im Browser starten
+./color-checker -ui
+
 # Mit expliziter Varianz
 ./color-checker -i pfad/zum/bild.png -v 5
 
@@ -45,12 +48,25 @@ go build -o color-checker .
 
 | Flag | Beschreibung | Default |
 |------|--------------|---------|
-| `-i` | Pfad zum Bild (erforderlich) | – |
+| `-i` | Bildpfad für den CLI-Modus | – |
 | `-v` | Varianz (0–255, maximale erlaubte Differenz zwischen den Farbkanälen) | `0` |
 | `-xmp` | Ergebnis als Tag in die XMP-Sidecar-Datei (`<bild>.xmp`) schreiben | aus |
 | `-embed` | XMP zusätzlich in die Bilddatei selbst einbetten (JPEG: APP1-Segment, PNG: iTXt-Chunk) | aus |
 | `-tag-color` | Tag-Pfad, der für Farbbilder eingetragen wird | `ICAn/ICAn1/Formal/Farbe/Farbig` |
 | `-tag-bw` | Tag-Pfad, der für Schwarz-Weiß-Bilder eingetragen wird | `ICAn/ICAn1/Formal/Farbe/SchwarzWeiss` |
+| `-ui` | Plattformübergreifende Web-UI starten | aus |
+| `-listen` | Adresse für die Web-UI | `127.0.0.1:8080` |
+
+Die Web-UI läuft lokal im Browser und funktioniert unter Linux, Windows und
+macOS. Nach `./color-checker -ui` die angezeigte Adresse öffnen. Bilder werden
+nicht an externe Server übertragen oder dauerhaft gespeichert; unterstützt
+werden PNG, JPEG und GIF bis 50 MB und 80 Megapixel. Mit `-ui -v 5` lässt sich ein voreingestellter
+Toleranzwert angeben. In der Web-UI können XMP-Sidecar und Einbettung in ein
+JPEG-/PNG-Exportbild gewählt werden; die erzeugten Dateien werden als ZIP
+heruntergeladen und das Original bleibt unverändert. GIF unterstützt nur
+Sidecar-Dateien. Die Web-UI bindet standardmäßig ausschließlich an `localhost`;
+andere `-listen`-Adressen sollten nur in vertrauenswürdigen Netzwerken genutzt
+werden.
 
 ### Beispiele
 

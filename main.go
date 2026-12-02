@@ -19,8 +19,26 @@ func main() {
 	embedXMPFlag := flag.Bool("embed", false, "XMP zusätzlich in die Bilddatei selbst einbetten (JPEG: APP1, PNG: iTXt)")
 	tagColor := flag.String("tag-color", "ICAn/ICAn1/Formal/Farbe/Farbig", "Tag-Pfad für Farbbilder")
 	tagBW := flag.String("tag-bw", "ICAn/ICAn1/Formal/Farbe/SchwarzWeiss", "Tag-Pfad für Schwarz-Weiß-Bilder")
+	uiMode := flag.Bool("ui", false, "Web-UI starten")
+	listenAddr := flag.String("listen", "127.0.0.1:8080", "Adresse für die Web-UI")
 
 	flag.Parse()
+
+	if *uiMode {
+		if *imagePath != "" || *writeXMP || *embedXMPFlag {
+			fmt.Fprintln(os.Stderr, "Fehler: -ui kann nicht mit -i, -xmp oder -embed kombiniert werden")
+			os.Exit(1)
+		}
+		if *variance < 0 || *variance > 255 {
+			fmt.Fprintln(os.Stderr, "Fehler: Die Varianz muss zwischen 0 und 255 liegen")
+			os.Exit(1)
+		}
+		if err := serveUI(*listenAddr, *variance); err != nil {
+			fmt.Fprintf(os.Stderr, "Fehler beim Starten der Web-UI: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *imagePath == "" {
 		fmt.Println("Fehler: Bitte geben Sie einen Bildpfad mit -i an")
@@ -51,7 +69,6 @@ func main() {
 	} else {
 		fmt.Println("Farbbild")
 	}
-
 	if *writeXMP || *embedXMPFlag {
 		tag := *tagColor
 		other := *tagBW
